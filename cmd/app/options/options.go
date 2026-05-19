@@ -134,8 +134,10 @@ func (o *Options) Complete() error {
 	}
 
 	// Ensure there is at least one DNS name to set in the serving certificate
-	// to ensure clients can properly verify the serving certificate
-	if len(o.TLS.ServingCertificateDNSNames) == 0 {
+	// to ensure clients can properly verify the serving certificate.
+	// Not required when loading a pre-provisioned Secret whose cert already
+	// embeds the desired DNS SANs.
+	if len(o.TLS.ServingCertificateDNSNames) == 0 && o.TLS.ServingCertificateSecretName == "" {
 		return fmt.Errorf("the list of DNS names to add to the serving certificate is empty")
 	}
 
@@ -261,6 +263,18 @@ func (o *Options) addTLSFlags(fs *pflag.FlagSet) {
 		"serving-signature-algorithm", "RSA",
 		"The type of signature algorithm to use when generating private keys. "+
 			"Currently only RSA and ECDSA are supported. By default RSA is used.")
+
+	fs.StringVar(&o.TLS.ServingCertificateSecretName,
+		"serving-certificate-secret-name", "",
+		"Name of a pre-provisioned Secret containing a cert-manager-issued TLS certificate "+
+			"and key for the gRPC serving endpoint. When set, istio-csr loads its serving cert "+
+			"from this Secret (tls.crt, tls.key, ca.crt) instead of requesting a CertificateRequest. "+
+			"Use this to supply a SPIFFE URI SAN that cert-manager Certificates support but "+
+			"the built-in CertificateRequest path does not.")
+
+	fs.StringVar(&o.TLS.ServingCertificateSecretNamespace,
+		"serving-certificate-secret-namespace", "",
+		"Namespace of the Secret named by --serving-certificate-secret-name.")
 }
 
 func (o *Options) addCertManagerFlags(fs *pflag.FlagSet) {
